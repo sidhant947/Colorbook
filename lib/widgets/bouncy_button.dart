@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BouncyButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
-  final double width;
-  final double height;
+  final double? width;
+  final double? height;
   final BoxDecoration? decoration;
   final ShapeBorder? shape;
   final bool showShine;
@@ -88,7 +88,7 @@ class _BouncyButtonState extends State<BouncyButton> with SingleTickerProviderSt
                   top: 0,
                   left: 0,
                   right: 0,
-                  height: widget.height * 0.44,
+                  height: (widget.height ?? 58) * 0.44,
                   child: Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

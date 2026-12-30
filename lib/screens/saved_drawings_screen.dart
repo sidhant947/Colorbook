@@ -1,17 +1,26 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/saved_drawing.dart';
 import '../providers/saved_drawings_provider.dart';
 import '../widgets/bouncy_button.dart';
+import '../widgets/kid_confirm_dialog.dart';
 
 class SavedDrawingsScreen extends ConsumerWidget {
   const SavedDrawingsScreen({super.key});
 
-  void _deleteDrawing(WidgetRef ref, String id) {
-    ref.read(savedDrawingsProvider.notifier).deleteDrawing(id);
+  Future<void> _deleteDrawing(BuildContext context, WidgetRef ref, String id) async {
+    final confirmed = await showKidConfirmDialog(
+      context,
+      icon: Icons.delete_rounded,
+      iconColor: const Color(0xFFEF233C),
+    );
+    if (confirmed && context.mounted) {
+      ref.read(savedDrawingsProvider.notifier).deleteDrawing(id);
+      Navigator.of(context).pop();
+    }
   }
 
-  void _showFullscreen(BuildContext context, SavedDrawing drawing) {
+  void _showFullscreen(BuildContext context, WidgetRef ref, SavedDrawing drawing) {
     showDialog(
       context: context,
       builder: (context) {
@@ -32,6 +41,20 @@ class SavedDrawingsScreen extends ConsumerWidget {
               ),
               Positioned(
                 top: 12,
+                left: 12,
+                child: BouncyButton(
+                  width: 48,
+                  height: 48,
+                  onTap: () => _deleteDrawing(context, ref, drawing.id),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFFEF233C),
+                  ),
+                  child: const Icon(Icons.delete_rounded, color: Colors.white, size: 26),
+                ),
+              ),
+              Positioned(
+                top: 12,
                 right: 12,
                 child: BouncyButton(
                   width: 48,
@@ -39,7 +62,7 @@ class SavedDrawingsScreen extends ConsumerWidget {
                   onTap: () => Navigator.of(context).pop(),
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(0xFFEF233C),
+                    color: Color(0xFFFFB703),
                   ),
                   child: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
                 ),
@@ -56,7 +79,7 @@ class SavedDrawingsScreen extends ConsumerWidget {
     final items = ref.watch(savedDrawingsProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFFFF8E7),
       body: SafeArea(
         child: Column(
           children: [
@@ -148,20 +171,44 @@ class SavedDrawingsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 16),
                           const Text(
-                            'No drawings saved yet! 🎨',
+                            'No drawings yet! 🎨',
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF2B2D42),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Color any picture and tap the green save button to see it here!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: Color(0xFF6C757D),
+                          const SizedBox(height: 16),
+                          BouncyButton(
+                            width: 160,
+                            height: 52,
+                            onTap: () => Navigator.of(context).pop(),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF28A745),
+                              borderRadius: BorderRadius.circular(26),
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x3328A745),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.brush_rounded, color: Colors.white, size: 26),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Color!',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -170,8 +217,8 @@ class SavedDrawingsScreen extends ConsumerWidget {
                   : GridView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       physics: const BouncingScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 260,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 16,
                         childAspectRatio: 1.1,
@@ -180,61 +227,31 @@ class SavedDrawingsScreen extends ConsumerWidget {
                       itemBuilder: (context, index) {
                         final drawing = items[index];
 
-                        return GestureDetector(
-                          onTap: () => _showFullscreen(context, drawing),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: const Color(0xFFFFD166),
-                                width: 2.5,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x1F000000),
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
+                        return BouncyButton(
+                          width: null,
+                          height: null,
+                          showShine: false,
+                          onTap: () => _showFullscreen(context, ref, drawing),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: const Color(0xFFFFD166),
+                              width: 2.5,
                             ),
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12.0),
-                                    child: Image.memory(
-                                      drawing.bytes,
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: BouncyButton(
-                                    width: 36,
-                                    height: 36,
-                                    onTap: () => _deleteDrawing(ref, drawing.id),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEF233C),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.red.withAlpha(60),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Icon(
-                                      Icons.delete_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x1F000000),
+                                blurRadius: 10,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: Image.memory(
+                              drawing.bytes,
+                              fit: BoxFit.contain,
                             ),
                           ),
                         );

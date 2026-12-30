@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +9,7 @@ import '../providers/saved_drawings_provider.dart';
 import '../widgets/bouncy_button.dart';
 import '../widgets/color_panel.dart';
 import '../widgets/drawing_canvas.dart';
+import '../widgets/kid_confirm_dialog.dart';
 import '../widgets/tool_panel.dart';
 
 class DrawingScreen extends ConsumerStatefulWidget {
@@ -35,10 +36,7 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
 
   ToolType _currentTool = ToolType.brush;
   Color _currentColor = const Color(0xFFEF233C);
-  bool _isRainbow = false;
-
-  bool _isToolPanelOpen = false;
-  bool _isColorPanelOpen = false;
+  bool _isRainbow = true;
 
   @override
   void initState() {
@@ -170,13 +168,6 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
   }
 
   void _onPanStart(DragStartDetails details) {
-    if (_isToolPanelOpen || _isColorPanelOpen) {
-      setState(() {
-        _isToolPanelOpen = false;
-        _isColorPanelOpen = false;
-      });
-    }
-
     final localPosition = details.localPosition;
     _emitTouchParticles(localPosition);
 
@@ -219,12 +210,34 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
     }
   }
 
-  void _clear() {
+  Future<void> _clear() async {
     if (_strokes.isEmpty) return;
-    setState(() {
-      _strokes.clear();
-      _currentStroke = null;
-    });
+    final confirmed = await showKidConfirmDialog(
+      context,
+      icon: Icons.delete_rounded,
+      iconColor: const Color(0xFF7B2CBF),
+    );
+    if (confirmed && mounted) {
+      setState(() {
+        _strokes.clear();
+        _currentStroke = null;
+      });
+    }
+  }
+
+  Future<void> _handleBack() async {
+    if (_strokes.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final confirmed = await showKidConfirmDialog(
+      context,
+      icon: Icons.exit_to_app_rounded,
+      iconColor: const Color(0xFFFFB703),
+    );
+    if (confirmed && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _saveDrawing() async {
@@ -269,132 +282,163 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: RepaintBoundary(
-                key: _canvasKey,
-                child: Stack(
+    return PopScope(
+      canPop: _strokes.isEmpty,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFFF8E7),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Column(
+              children: [
+                Row(
                   children: [
-                    Positioned.fill(
-                      child: Container(color: Colors.white),
-                    ),
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: DrawingCanvasPainter(
-                          strokes: _strokes,
-                          currentStroke: _currentStroke,
-                          particles: _particles,
-                        ),
-                        size: Size.infinite,
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Image.asset(
-                              widget.imagePath,
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    _buildBackButton(),
+                    const SizedBox(width: 10),
+                    _buildCelebrationButton(),
+                    const Spacer(),
+                    _buildUndoButton(),
+                    const SizedBox(width: 10),
+                    _buildTrashButton(),
+                    const SizedBox(width: 10),
+                    _buildSaveButton(),
                   ],
                 ),
-              ),
-            ),
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanStart: _onPanStart,
-                onPanUpdate: _onPanUpdate,
-                onPanEnd: _onPanEnd,
-                child: const SizedBox.expand(),
-              ),
-            ),
-            Positioned(
-              top: 16,
-              left: 16,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildBackButton(),
-                  const SizedBox(width: 12),
-                  _buildSaveButton(),
-                ],
-              ),
-            ),
-            Positioned(
-              bottom: 16,
-              left: 16,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildUndoButton(),
-                  const SizedBox(height: 12),
-                  _buildTrashButton(),
-                ],
-              ),
-            ),
-            Positioned(
-              top: 16,
-              right: 16,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildToolsButton(),
-                  const SizedBox(height: 12),
-                  _buildColorButton(),
-                  const SizedBox(height: 12),
-                  _buildCelebrationButton(),
-                ],
-              ),
-            ),
-            if (_isToolPanelOpen)
-              Positioned(
-                top: 16,
-                right: 90,
-                bottom: 16,
-                child: ToolPanel(
-                  currentTool: _currentTool,
-                  onToolSelected: (tool) {
-                    setState(() {
-                      _currentTool = tool;
-                      _isToolPanelOpen = false;
-                    });
-                  },
+                const SizedBox(height: 10),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isLandscape = constraints.maxWidth >= constraints.maxHeight;
+                      final canvasWidget = Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: const Color(0xFFFFE5B4),
+                            width: 3.5,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x18000000),
+                              blurRadius: 12,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: RepaintBoundary(
+                                  key: _canvasKey,
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: Container(color: Colors.white),
+                                      ),
+                                      Positioned.fill(
+                                        child: CustomPaint(
+                                          painter: DrawingCanvasPainter(
+                                            strokes: _strokes,
+                                            currentStroke: _currentStroke,
+                                            particles: _particles,
+                                          ),
+                                          size: Size.infinite,
+                                        ),
+                                      ),
+                                      Positioned.fill(
+                                        child: IgnorePointer(
+                                          child: Center(
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(16.0),
+                                              child: Image.asset(
+                                                widget.imagePath,
+                                                fit: BoxFit.contain,
+                                                filterQuality: FilterQuality.high,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Positioned.fill(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onPanStart: _onPanStart,
+                                  onPanUpdate: _onPanUpdate,
+                                  onPanEnd: _onPanEnd,
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+
+                      final toolPanel = ToolPanel(
+                        direction: isLandscape ? Axis.vertical : Axis.horizontal,
+                        currentTool: _currentTool,
+                        onToolSelected: (tool) {
+                          setState(() {
+                            _currentTool = tool;
+                          });
+                        },
+                      );
+
+                      final colorPanel = ColorPanel(
+                        direction: isLandscape ? Axis.vertical : Axis.horizontal,
+                        currentColor: _currentColor,
+                        isRainbow: _isRainbow,
+                        onColorSelected: (color) {
+                          setState(() {
+                            _currentColor = color;
+                            _isRainbow = false;
+                          });
+                        },
+                        onRainbowSelected: () {
+                          setState(() {
+                            _isRainbow = true;
+                          });
+                        },
+                      );
+
+                      if (isLandscape) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            toolPanel,
+                            const SizedBox(width: 10),
+                            Expanded(child: canvasWidget),
+                            const SizedBox(width: 10),
+                            colorPanel,
+                          ],
+                        );
+                      }
+
+                      return Column(
+                        children: [
+                          Expanded(child: canvasWidget),
+                          const SizedBox(height: 8),
+                          toolPanel,
+                          const SizedBox(height: 8),
+                          colorPanel,
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-            if (_isColorPanelOpen)
-              Positioned(
-                top: 16,
-                right: 90,
-                child: ColorPanel(
-                  currentColor: _currentColor,
-                  isRainbow: _isRainbow,
-                  onColorSelected: (color) {
-                    setState(() {
-                      _currentColor = color;
-                      _isRainbow = false;
-                      _isColorPanelOpen = false;
-                    });
-                  },
-                  onRainbowSelected: () {
-                    setState(() {
-                      _isRainbow = true;
-                      _isColorPanelOpen = false;
-                    });
-                  },
-                ),
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -403,9 +447,9 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
   Widget _buildBackButton() {
     return BouncyButton(
       key: const Key('back_button'),
-      width: 62,
-      height: 62,
-      onTap: () => Navigator.of(context).pop(),
+      width: 56,
+      height: 56,
+      onTap: _handleBack,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const LinearGradient(
@@ -433,8 +477,8 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
   Widget _buildSaveButton() {
     return BouncyButton(
       key: const Key('save_button'),
-      width: 62,
-      height: 62,
+      width: 56,
+      height: 56,
       onTap: _saveDrawing,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -464,8 +508,8 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
     final canUndo = _strokes.isNotEmpty;
     return BouncyButton(
       key: const Key('undo_button'),
-      width: 60,
-      height: 60,
+      width: 56,
+      height: 56,
       onTap: canUndo ? _undo : null,
       decoration: BoxDecoration(
         color: const Color(0xFFFFF9EE),
@@ -497,8 +541,8 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
   Widget _buildTrashButton() {
     return BouncyButton(
       key: const Key('trash_button'),
-      width: 60,
-      height: 60,
+      width: 56,
+      height: 56,
       onTap: _clear,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -524,113 +568,11 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
     );
   }
 
-  Widget _buildToolsButton() {
-    final isOpen = _isToolPanelOpen;
-    return BouncyButton(
-      key: const Key('tools_button'),
-      width: 64,
-      height: 64,
-      onTap: () {
-        setState(() {
-          _isToolPanelOpen = !_isToolPanelOpen;
-          if (_isToolPanelOpen) _isColorPanelOpen = false;
-        });
-      },
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3E8FF),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isOpen ? const Color(0xFF9D4EDD) : const Color(0xFFD8B4FE),
-          width: 3.5,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x337B2CBF),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Icon(
-        _getToolIcon(),
-        color: const Color(0xFF7B2CBF),
-        size: 36,
-      ),
-    );
-  }
-
-  IconData _getToolIcon() {
-    switch (_currentTool) {
-      case ToolType.pencil:
-        return Icons.edit_rounded;
-      case ToolType.glitter:
-        return Icons.auto_awesome;
-      case ToolType.marker:
-        return Icons.border_color_rounded;
-      case ToolType.hearts:
-        return Icons.favorite_rounded;
-      case ToolType.brush:
-        return Icons.brush_rounded;
-      case ToolType.eraser:
-        return Icons.auto_fix_normal_rounded;
-    }
-  }
-
-  Widget _buildColorButton() {
-    final isOpen = _isColorPanelOpen;
-    return BouncyButton(
-      key: const Key('color_button'),
-      width: 64,
-      height: 64,
-      onTap: () {
-        setState(() {
-          _isColorPanelOpen = !_isColorPanelOpen;
-          if (_isColorPanelOpen) _isToolPanelOpen = false;
-        });
-      },
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isOpen ? const Color(0xFFFFB703) : Colors.white,
-          width: 3.5,
-        ),
-        gradient: _isRainbow
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFFF0055),
-                  Color(0xFFFF7A00),
-                  Color(0xFFFFDD00),
-                  Color(0xFF00E5FF),
-                  Color(0xFF9D4EDD),
-                ],
-              )
-            : null,
-        color: _isRainbow ? null : _currentColor,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: _isRainbow
-          ? const Icon(
-              Icons.looks_rounded,
-              color: Colors.white,
-              size: 34,
-            )
-          : const SizedBox.shrink(),
-    );
-  }
-
   Widget _buildCelebrationButton() {
     return BouncyButton(
       key: const Key('celebration_button'),
-      width: 54,
-      height: 54,
+      width: 56,
+      height: 56,
       onTap: _celebrate,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -639,7 +581,7 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
           end: Alignment.bottomCenter,
           colors: [Color(0xFFFF9E00), Color(0xFFFF5400)],
         ),
-        border: Border.all(color: Colors.white, width: 3.0),
+        border: Border.all(color: Colors.white, width: 3.5),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33FF5400),
@@ -651,7 +593,7 @@ class _DrawingScreenState extends ConsumerState<DrawingScreen> with SingleTicker
       child: const Icon(
         Icons.star_rounded,
         color: Colors.white,
-        size: 32,
+        size: 34,
       ),
     );
   }

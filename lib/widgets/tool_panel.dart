@@ -1,89 +1,69 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/drawing_stroke.dart';
 
 class ToolPanel extends StatelessWidget {
   final ToolType currentTool;
   final ValueChanged<ToolType> onToolSelected;
+  final Axis direction;
 
   const ToolPanel({
     super.key,
     required this.currentTool,
     required this.onToolSelected,
+    this.direction = Axis.vertical,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 90,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF9EE),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: const Color(0xFFFFE0B2),
-              width: 3.5,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 16,
-                offset: Offset(-3, 6),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildToolItem(
-                tool: ToolType.marker,
-                child: _buildMarkerGraphic(),
-              ),
-              const SizedBox(height: 6),
-              _buildToolItem(
-                tool: ToolType.glitter,
-                child: _buildGlitterGraphic(),
-              ),
-              const SizedBox(height: 6),
-              _buildToolItem(
-                tool: ToolType.hearts,
-                child: _buildHeartsGraphic(),
-              ),
-              const SizedBox(height: 6),
-              _buildToolItem(
-                tool: ToolType.brush,
-                child: _buildBrushGraphic(),
-              ),
-              const SizedBox(height: 6),
-              _buildToolItem(
-                tool: ToolType.pencil,
-                child: _buildPencilGraphic(),
-              ),
-              const SizedBox(height: 6),
-              _buildToolItem(
-                tool: ToolType.eraser,
-                child: _buildEraserGraphic(),
-              ),
-            ],
-          ),
+    final isHorizontal = direction == Axis.horizontal;
+    final items = [
+      _buildToolItem(tool: ToolType.marker, child: _buildMarkerGraphic(), isHorizontal: isHorizontal),
+      SizedBox(width: isHorizontal ? 6 : 0, height: isHorizontal ? 0 : 6),
+      _buildToolItem(tool: ToolType.glitter, child: _buildGlitterGraphic(), isHorizontal: isHorizontal),
+      SizedBox(width: isHorizontal ? 6 : 0, height: isHorizontal ? 0 : 6),
+      _buildToolItem(tool: ToolType.hearts, child: _buildHeartsGraphic(), isHorizontal: isHorizontal),
+      SizedBox(width: isHorizontal ? 6 : 0, height: isHorizontal ? 0 : 6),
+      _buildToolItem(tool: ToolType.brush, child: _buildBrushGraphic(), isHorizontal: isHorizontal),
+      SizedBox(width: isHorizontal ? 6 : 0, height: isHorizontal ? 0 : 6),
+      _buildToolItem(tool: ToolType.pencil, child: _buildPencilGraphic(), isHorizontal: isHorizontal),
+      SizedBox(width: isHorizontal ? 6 : 0, height: isHorizontal ? 0 : 6),
+      _buildToolItem(tool: ToolType.eraser, child: _buildEraserGraphic(), isHorizontal: isHorizontal),
+    ];
+
+    return Container(
+      width: isHorizontal ? double.infinity : 90,
+      padding: EdgeInsets.symmetric(
+        vertical: isHorizontal ? 6 : 8,
+        horizontal: isHorizontal ? 8 : 6,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF9EE),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: const Color(0xFFFFE0B2),
+          width: 3.5,
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 24.0),
-          child: CustomPaint(
-            size: const Size(9, 14),
-            painter: _PointerPainter(),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 12,
+            offset: Offset(2, 4),
           ),
-        ),
-      ],
+        ],
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: direction,
+        child: isHorizontal
+            ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: items)
+            : Column(mainAxisSize: MainAxisSize.min, children: items),
+      ),
     );
   }
 
   Widget _buildToolItem({
     required ToolType tool,
     required Widget child,
+    required bool isHorizontal,
   }) {
     final isSelected = currentTool == tool;
 
@@ -91,293 +71,146 @@ class ToolPanel extends StatelessWidget {
       onTap: () => onToolSelected(tool),
       child: AnimatedScale(
         duration: const Duration(milliseconds: 160),
-        scale: isSelected ? 1.08 : 1.0,
+        scale: isSelected ? 1.1 : 1.0,
         curve: Curves.easeOutBack,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: 76,
+        child: SizedBox(
+          width: isHorizontal ? 54 : 68,
           height: 44,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFFFF275).withAlpha(140) : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected ? const Color(0xFFFFB703) : Colors.transparent,
-              width: 3.0,
-            ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.orange.withAlpha(70),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
           child: Center(child: child),
         ),
       ),
     );
   }
 
-  Widget _buildMarkerGraphic() {
-    return Container(
-      width: 68,
-      height: 34,
+  Widget _buildToolBadge({
+    required ToolType tool,
+    required Color background,
+    required Color border,
+    required Widget child,
+  }) {
+    final isSelected = currentTool == tool;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      width: 52,
+      height: 38,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x33000000), width: 1.2),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFF0055),
-            Color(0xFFFF7A00),
-            Color(0xFFFFDD00),
-            Color(0xFF00E5FF),
-            Color(0xFF9D4EDD),
-          ],
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isSelected ? const Color(0xFFFFB703) : border,
+          width: isSelected ? 3.2 : 1.8,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
+            color: isSelected ? Colors.orange.withAlpha(90) : const Color(0x18000000),
+            blurRadius: isSelected ? 7 : 3,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 14,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFF0055),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
-            ),
-          ),
-          Container(
-            width: 4,
-            color: const Color(0xFF495057),
-          ),
-          const Spacer(),
-          Container(
-            width: 10,
-            decoration: const BoxDecoration(
-              color: Color(0xFF343A40),
-              borderRadius: BorderRadius.horizontal(right: Radius.circular(8)),
-            ),
-          ),
-        ],
+      child: Center(child: child),
+    );
+  }
+
+  Widget _buildMarkerGraphic() {
+    return _buildToolBadge(
+      tool: ToolType.marker,
+      background: const Color(0xFFFFE5EC),
+      border: const Color(0xFFFF85A1),
+      child: const Icon(
+        Icons.border_color_rounded,
+        color: Color(0xFFE60067),
+        size: 24,
       ),
     );
   }
 
   Widget _buildGlitterGraphic() {
-    return Container(
-      width: 68,
-      height: 34,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x33000000), width: 1.2),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFF99C8),
-            Color(0xFFFCF6BD),
-            Color(0xFFD0F4DE),
-            Color(0xFFA9DEF9),
-            Color(0xFFE4C1F9),
-          ],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: const Center(
-        child: Icon(Icons.auto_awesome, color: Color(0xFFFFB703), size: 22),
+    return _buildToolBadge(
+      tool: ToolType.glitter,
+      background: const Color(0xFFF3E8FF),
+      border: const Color(0xFFC084FC),
+      child: const Icon(
+        Icons.auto_awesome_rounded,
+        color: Color(0xFFFF9E00),
+        size: 26,
       ),
     );
   }
 
   Widget _buildHeartsGraphic() {
-    return Container(
-      width: 68,
-      height: 34,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFD1DC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFF85A1), width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          Icon(Icons.favorite, color: Color(0xFFFF1493), size: 13),
-          Icon(Icons.favorite, color: Color(0xFFFF4081), size: 16),
-          Icon(Icons.favorite, color: Color(0xFFFF1493), size: 13),
-        ],
+    return _buildToolBadge(
+      tool: ToolType.hearts,
+      background: const Color(0xFFFFD1DC),
+      border: const Color(0xFFFF6B9D),
+      child: const Icon(
+        Icons.favorite_rounded,
+        color: Color(0xFFFF1493),
+        size: 25,
       ),
     );
   }
 
   Widget _buildBrushGraphic() {
-    return Container(
-      width: 68,
-      height: 34,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x33000000), width: 1.2),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFF0055),
-            Color(0xFFFFB703),
-            Color(0xFF06D6A0),
-            Color(0xFF118AB2),
-          ],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 14,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFB703),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
-            ),
-          ),
-          Container(
-            width: 6,
-            color: const Color(0xFFCED4DA),
-          ),
-          const Spacer(),
-          Container(
-            width: 18,
-            decoration: const BoxDecoration(
-              color: Color(0xFFD4A373),
-              borderRadius: BorderRadius.horizontal(right: Radius.circular(8)),
-            ),
-          ),
-        ],
+    return _buildToolBadge(
+      tool: ToolType.brush,
+      background: const Color(0xFFD8F8EE),
+      border: const Color(0xFF06D6A0),
+      child: const Icon(
+        Icons.brush_rounded,
+        color: Color(0xFF059669),
+        size: 25,
       ),
     );
   }
 
   Widget _buildPencilGraphic() {
-    return Container(
-      width: 68,
-      height: 34,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x33000000), width: 1.2),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFF0055),
-            Color(0xFFFF7A00),
-            Color(0xFFFFDD00),
-            Color(0xFF00E5FF),
-          ],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 14,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFD166),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
-            ),
-            child: const Center(
-              child: Icon(Icons.change_history_rounded, size: 12, color: Color(0xFF212529)),
-            ),
-          ),
-          const Spacer(),
-          Container(
-            width: 8,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFF8FAB),
-              borderRadius: BorderRadius.horizontal(right: Radius.circular(8)),
-            ),
-          ),
-        ],
+    return _buildToolBadge(
+      tool: ToolType.pencil,
+      background: const Color(0xFFFFF3CD),
+      border: const Color(0xFFFFB703),
+      child: const Icon(
+        Icons.edit_rounded,
+        color: Color(0xFFE85D04),
+        size: 25,
       ),
     );
   }
 
   Widget _buildEraserGraphic() {
-    return Container(
-      width: 68,
-      height: 32,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFCFD8DC), width: 1.5),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF8F9FA),
-                borderRadius: BorderRadius.horizontal(left: Radius.circular(10)),
+    return _buildToolBadge(
+      tool: ToolType.eraser,
+      background: const Color(0xFFE3F2FD),
+      border: const Color(0xFF64B5F6),
+      child: Container(
+        width: 34,
+        height: 20,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: const Color(0xFF455A64), width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFF8FAB),
+                  borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF90CAF9),
-                borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+            Expanded(
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFF64B5F6),
+                  borderRadius: BorderRadius.horizontal(right: Radius.circular(5)),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
-}
-
-class _PointerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFFFE0B2)
-      ..style = PaintingStyle.fill;
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, size.height / 2)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../widgets/bouncy_button.dart';
 import 'drawing_screen.dart';
@@ -13,6 +13,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final PageController _pageController;
+  int _currentPage = 0;
   List<String> _imagePaths = List.generate(
     19,
     (index) => 'assets/images/${index + 1}.png',
@@ -74,58 +75,113 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildPictureCard(String imagePath, int index) {
+    return BouncyButton(
+      width: null,
+      height: null,
+      showShine: false,
+      onTap: () => _openDrawingScreen(imagePath, index + 1),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: const Color(0xFFFFD166),
+          width: 3.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(20),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Image.asset(
+          imagePath,
+          fit: BoxFit.contain,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final isLandscape = size.width >= size.height;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFFFF8E7),
       body: SafeArea(
         child: Stack(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: PageView.builder(
-                controller: _pageController,
-                padEnds: false,
-                itemCount: _imagePaths.length,
-                itemBuilder: (context, index) {
-                  final imagePath = _imagePaths[index];
-
-                  return Center(
-                    child: GestureDetector(
-                      onTap: () => _openDrawingScreen(imagePath, index + 1),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: const Color(0xFFFFD166),
-                            width: 3.0,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(20),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
+            isLandscape
+                ? Column(
+                    children: [
+                      Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.all(20.0),
-                          child: Image.asset(
-                            imagePath,
-                            fit: BoxFit.contain,
+                          padding: const EdgeInsets.only(top: 20, bottom: 8),
+                          child: PageView.builder(
+                            controller: _pageController,
+                            padEnds: false,
+                            onPageChanged: (index) {
+                              setState(() {
+                                _currentPage = index;
+                              });
+                            },
+                            itemCount: _imagePaths.length,
+                            itemBuilder: (context, index) {
+                              return Center(
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  child: _buildPictureCard(_imagePaths[index], index),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(_imagePaths.length, (index) {
+                            final isActive = index == _currentPage;
+                            return AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              width: isActive ? 18 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? const Color(0xFFFFB703)
+                                    : const Color(0xFFFFD166).withAlpha(110),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ],
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 84, 16, 20),
+                    physics: const BouncingScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 240,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 0.9,
                     ),
-                  );
-                },
-              ),
-            ),
+                    itemCount: _imagePaths.length,
+                    itemBuilder: (context, index) {
+                      return _buildPictureCard(_imagePaths[index], index);
+                    },
+                  ),
             Positioned(
               top: 16,
               right: 16,
